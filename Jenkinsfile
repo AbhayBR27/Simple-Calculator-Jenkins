@@ -69,9 +69,7 @@ stage('Docker Image Tag') {
 
 
 stage('Docker Hub Credential Verification') {
-
     steps {
-
         withCredentials([
             usernamePassword(
                 credentialsId: 'dockerhub-credentials',
@@ -79,39 +77,34 @@ stage('Docker Hub Credential Verification') {
                 passwordVariable: 'DOCKER_PASSWORD'
             )
         ]) {
-
             bat '''
                 @echo off
+                set "DOCKER_CONFIG=%WORKSPACE%\\.docker-tmp"
+                if not exist "%DOCKER_CONFIG%" mkdir "%DOCKER_CONFIG%"
 
                 echo Checking Jenkins credentials...
-
                 echo Docker Username: %DOCKER_USERNAME%
-
                 echo Testing Docker Hub authentication using PowerShell...
 
                 powershell.exe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "$env:DOCKER_PASSWORD | docker login --username $env:DOCKER_USERNAME --password-stdin; exit $LASTEXITCODE"
 
                 if errorlevel 1 (
                     echo Jenkins Docker authentication failed!
+                    if exist "%DOCKER_CONFIG%" rmdir /s /q "%DOCKER_CONFIG%"
                     exit /b 1
                 )
 
                 echo Jenkins Docker authentication successful!
-
                 docker logout
-
+                if exist "%DOCKER_CONFIG%" rmdir /s /q "%DOCKER_CONFIG%"
                 exit /b 0
             '''
         }
     }
 }
 
-        
-
 stage('Push to Docker Hub') {
-
     steps {
-
         withCredentials([
             usernamePassword(
                 credentialsId: 'dockerhub-credentials',
@@ -119,43 +112,43 @@ stage('Push to Docker Hub') {
                 passwordVariable: 'DOCKER_PASSWORD'
             )
         ]) {
-
             bat '''
                 @echo off
+                set "DOCKER_CONFIG=%WORKSPACE%\\.docker-tmp"
+                if not exist "%DOCKER_CONFIG%" mkdir "%DOCKER_CONFIG%"
 
                 echo Logging in to Docker Hub...
-
                 powershell.exe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "$env:DOCKER_PASSWORD | docker login --username $env:DOCKER_USERNAME --password-stdin; exit $LASTEXITCODE"
 
-                if errorlevel 1 exit /b 1
+                if errorlevel 1 (
+                    if exist "%DOCKER_CONFIG%" rmdir /s /q "%DOCKER_CONFIG%"
+                    exit /b 1
+                )
 
                 echo.
                 echo Pushing build-number image...
-
                 docker push %DOCKER_REPO%:%BUILD_NUMBER%
-
                 if errorlevel 1 (
                     echo Build-number image push failed!
                     docker logout
+                    if exist "%DOCKER_CONFIG%" rmdir /s /q "%DOCKER_CONFIG%"
                     exit /b 1
                 )
 
                 echo.
                 echo Pushing latest image...
-
                 docker push %DOCKER_REPO%:latest
-
                 if errorlevel 1 (
                     echo Latest image push failed!
                     docker logout
+                    if exist "%DOCKER_CONFIG%" rmdir /s /q "%DOCKER_CONFIG%"
                     exit /b 1
                 )
 
                 echo.
                 echo Both images pushed successfully!
-
                 docker logout
-
+                if exist "%DOCKER_CONFIG%" rmdir /s /q "%DOCKER_CONFIG%"
                 exit /b 0
             '''
         }
