@@ -113,39 +113,38 @@ stage('Push to Docker Hub') {
             )
         ]) {
             bat '''
-                @echo off
                 set "DOCKER_CONFIG=%WORKSPACE%\\.docker-tmp"
                 if not exist "%DOCKER_CONFIG%" mkdir "%DOCKER_CONFIG%"
 
+                echo Repo: %DOCKER_REPO%
+                echo Username: %DOCKER_USERNAME%
+
                 echo Logging in to Docker Hub...
                 powershell.exe -NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -Command "$env:DOCKER_PASSWORD | docker login --username $env:DOCKER_USERNAME --password-stdin; exit $LASTEXITCODE"
-
                 if errorlevel 1 (
+                    echo ERROR: Docker login failed!
                     if exist "%DOCKER_CONFIG%" rmdir /s /q "%DOCKER_CONFIG%"
                     exit /b 1
                 )
 
-                echo.
                 echo Pushing build-number image...
                 docker push %DOCKER_REPO%:%BUILD_NUMBER%
                 if errorlevel 1 (
-                    echo Build-number image push failed!
+                    echo ERROR: Build-number image push failed!
                     docker logout
                     if exist "%DOCKER_CONFIG%" rmdir /s /q "%DOCKER_CONFIG%"
                     exit /b 1
                 )
 
-                echo.
                 echo Pushing latest image...
                 docker push %DOCKER_REPO%:latest
                 if errorlevel 1 (
-                    echo Latest image push failed!
+                    echo ERROR: Latest image push failed!
                     docker logout
                     if exist "%DOCKER_CONFIG%" rmdir /s /q "%DOCKER_CONFIG%"
                     exit /b 1
                 )
 
-                echo.
                 echo Both images pushed successfully!
                 docker logout
                 if exist "%DOCKER_CONFIG%" rmdir /s /q "%DOCKER_CONFIG%"
